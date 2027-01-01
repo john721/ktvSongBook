@@ -23,11 +23,12 @@ h1 { font-size: 1.4rem; margin: 20px 0 4px; }
 ul { list-style: none; margin: 0; padding: 0; }
 #list > li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; scroll-margin-top: calc(var(--bar, 72px) + var(--box, 0px)); }
 #list > li:has(> .songs) { border: 3pt solid #90ee90; }
-.artist { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.artist { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 12px 14px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .artist[aria-expanded="true"] { color: var(--accent); font-weight: 600; }
 .artist:focus-visible, a:focus-visible, .vers button:focus-visible, aside button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .artist .name { min-width: 0; overflow-wrap: anywhere; }
-.count { color: var(--mute); font-weight: normal; white-space: nowrap; }
+ 
+.count { flex: none; width: 3ch; color: var(--mute); font-weight: normal; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .songs { border-top: 1px solid var(--line); padding: 4px 14px; }
 .songs li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; padding: 8px 0; }
 .songs li + li { border-top: 1px solid var(--line); }
@@ -110,7 +111,10 @@ html:has(.full) { overflow: hidden; }
 #handle { flex: none; width: 16px; padding: 0; border: 0; background: none; color: #ddd; cursor: pointer; }
 #menu { display: none; flex: 1; min-width: 0; padding: 8px 8px 8px 0; overflow-y: auto; }
 .open #menu { display: block; }
-#exit { width: 100%; margin-top: 8px; }
+#exit { display: block; margin: 8px auto 0; color: #ddd; }
+ 
+#menuCode { margin-top: 8px; padding: 8px; background: #fff; border-radius: 8px; }
+#menuCode svg { display: block; width: 100%; height: auto; }
  
 @media (pointer: coarse) {
   #box.full #side, #handle { width: 28px; }
@@ -134,7 +138,7 @@ html:has(.full) { overflow: hidden; }
 <div id="video"><p id="idle"></p></div>
 <div id="side">
 <button id="handle" type="button" aria-label="顯示點歌清單">‹</button>
-<div id="menu"><ul id="mini" class="rows"></ul><button id="exit" class="text" type="button">離開全螢幕</button></div>
+<div id="menu"><ul id="mini" class="rows"></ul><button id="exit" type="button"></button><div id="menuCode"></div></div>
 </div>
 </div>
 <div id="panel">
@@ -2892,7 +2896,7 @@ function render() {
     const btn = el('button', 'artist');
     btn.type = 'button';
     btn.setAttribute('aria-expanded', 'false');
-    btn.append(el('span', 'name', a.name), el('span', 'count', songs.length + ' 首'));
+    btn.append(el('span', 'count', songs.length), el('span', 'name', a.name));
     btn.addEventListener('click', () => toggle(li, btn, songs));
     li.append(btn);
     frag.append(li);
@@ -2947,6 +2951,7 @@ const icons = {
   phone: ['手機點歌', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM19 14h1M14 20h1'],
   totop: ['回到最上面', 'M6 12l6-6 6 6M6 19l6-6 6 6'],
   clear: ['清除', 'M4 6h16M4 12h8M4 18h8M15 13l6 6M21 13l-6 6'],
+  exit: ['離開全螢幕', 'M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5'],
 };
 
 function paint(b, kind, song) {
@@ -2961,7 +2966,7 @@ function paint(b, kind, song) {
   svg.append(p);
   b.append(svg);
 }
-for (const id of ['suggest', 'skip', 'full', 'save', 'clear', 'phone', 'totop']) paint($(id), id);
+for (const id of ['suggest', 'skip', 'full', 'save', 'clear', 'phone', 'totop', 'exit']) paint($(id), id);
 $('totop').addEventListener('click', () => scrollTo(0, 0));
 
 function icon(kind, i, act) {
@@ -3219,8 +3224,22 @@ let menuTimer = 0, mouse = '';
 function closeMenu() { clearTimeout(menuTimer); side.classList.remove('open'); }
 function openMenu() {
   side.classList.add('open');
+  showMenuCode();
   clearTimeout(menuTimer);
+  
+  
+  if ($('menuCode').innerHTML) return;
   menuTimer = setTimeout(closeMenu, 3000);
+}
+
+function showMenuCode() {
+  if (isGuest || !window.RTCPeerConnection) return;
+  if (!host) {
+    const id = room.make();
+    try { localStorage.setItem(ROOM, id); } catch (e) { console.warn('cannot save the room', e); }
+    openRoom(id);
+  }
+  $('menuCode').innerHTML = $('code').innerHTML;
 }
 side.addEventListener('mousemove', e => {
   
@@ -3277,6 +3296,7 @@ function openRoom(id) {
   code.make();
   
   $('code').innerHTML = code.createSvgTag({ scalable: true, margin: 8 });
+  if ($('menuCode')) $('menuCode').innerHTML = $('code').innerHTML;
   let online = true;
   host = room.host(id, {
     status(now, n) {
